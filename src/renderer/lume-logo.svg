@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="title">
+  <title id="title">Lume Pole &amp; Balance</title>
+  <circle cx="60" cy="60" r="58" fill="#5f4637"/>
+  <path d="M42 94c18-14 17-37 18-58 1-13 8-20 14-16 8 5 2 29-14 41-14 11-30 12-37 5-7-8 5-18 17-12 15 7 24 27 43 30 11 2 21-2 21-8 0-7-10-11-24-7-16 5-25 17-31 28"
+        fill="none" stroke="#e8d8c5" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

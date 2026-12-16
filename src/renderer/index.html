@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>Validador Automático de Check-in — Wellhub &amp; TotalPass</title>
+  <link rel="icon" href="./lume-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-logo" src="./lume-logo.svg" alt="Lume Pole &amp; Balance" />
+        <div>
+          <p class="brand-eyebrow">Lume Pole &amp; Balance</p>
+          <h1>Validador de Check-in</h1>
+          <p class="subtitle">Recepção editorial · Wellhub &amp; TotalPass</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-pill" id="serverStatusPill">
+          <span class="dot" id="serverDot"></span>
+          <span id="serverStatusText">Iniciando servidor...</span>
+        </div>
+
+        <span class="telegram-badge off" id="telegramBadge" title="Status das notificações no celular via Telegram">✈ Telegram Off</span>
+
+        <span class="mode-badge" id="modeBadge">MODO SIMULAÇÃO</span>
+
+        <label class="switch-control" title="Ativar ou pausar confirmação automática nas APIs">
+          <input type="checkbox" id="toggleAutoValidar" checked />
+          <span class="switch-slider"></span>
+          <span class="switch-label">Auto-Validar</span>
+        </label>
+
+        <button class="btn btn-wellhub" id="btnSimWellhub" type="button">+ Simular Wellhub</button>
+        <button class="btn btn-totalpass" id="btnSimTotalPass" type="button">+ Simular TotalPass</button>
+      </div>
+    </header>
+
+    <nav class="app-nav" aria-label="Navegação principal">
+      <button class="nav-item active" type="button" data-screen="overview">Visão geral</button>
+      <button class="nav-item" type="button" data-screen="complete">Visão completa</button>
+      <button class="nav-item" type="button" data-screen="settings">Configurações</button>
+    </nav>
+
+    <main class="main-content">
+      <section class="screen overview-screen active" data-screen-panel="overview">
+        <div class="overview-hero">
+          <div>
+            <p class="overview-eyebrow">Resumo operacional</p>
+            <h2>Tokens processados</h2>
+            <p class="overview-copy">Visão rápida do volume único registrado no sistema.</p>
+          </div>
+          <strong class="overview-total" id="homeTokenCount">0</strong>
+        </div>
+
+        <div class="overview-grid">
+          <article class="overview-card">
+            <span>Total de check-ins</span>
+            <strong id="homeCheckinCount">0</strong>
+          </article>
+          <article class="overview-card">
+            <span>Status do servidor</span>
+            <strong id="homeServerStatus">Iniciando...</strong>
+          </article>
+          <article class="overview-card">
+            <span>Modo atual</span>
+            <strong id="homeMode">Simulação</strong>
+          </article>
+        </div>
+
+        <div class="overview-actions">
+          <button class="btn btn-primary" type="button" data-screen-link="complete">Ver visão completa</button>
+          <button class="btn btn-secondary" type="button" data-screen-link="settings">Abrir configurações</button>
+        </div>
+      </section>
+
+      <section class="screen complete-screen" data-screen-panel="complete">
+      <!-- KPI Cards -->
+      <section class="kpi-grid" aria-label="Indicadores de check-in">
+        <article class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-title">Check-ins Exibidos</span>
+            <span class="kpi-tag" id="kpiTotalAcumulado">Total geral: 0</span>
+          </div>
+          <div class="kpi-value" id="kpiFiltrado">0</div>
+          <div class="kpi-foot" id="kpiResumoTexto">Aguardando registros</div>
+        </article>
+
+        <article class="kpi-card kpi-wellhub">
+          <div class="kpi-header">
+            <span class="kpi-title">Wellhub (Gympass)</span>
+            <span class="kpi-percent" id="kpiWellhubPct">0%</span>
+          </div>
+          <div class="kpi-value" id="kpiWellhub">0</div>
+          <div class="progress-track"><div class="progress-bar bar-wellhub" id="barWellhub"></div></div>
+        </article>
+
+        <article class="kpi-card kpi-totalpass">
+          <div class="kpi-header">
+            <span class="kpi-title">TotalPass</span>
+            <span class="kpi-percent" id="kpiTotalPassPct">0%</span>
+          </div>
+          <div class="kpi-value" id="kpiTotalPass">0</div>
+          <div class="progress-track"><div class="progress-bar bar-totalpass" id="barTotalPass"></div></div>
+        </article>
+
+        <article class="kpi-card kpi-peak">
+          <div class="kpi-header">
+            <span class="kpi-title">Horário de Pico</span>
+            <span class="kpi-tag" id="kpiTaxaSucesso">100% validados</span>
+          </div>
+          <div class="kpi-value" id="kpiPicoHora">--:--</div>
+          <div class="kpi-foot" id="kpiPicoDetalhe">Sem movimento no filtro</div>
+        </article>
+      </section>
+
+      <!-- Hourly Distribution Chart -->
+      <section class="panel chart-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Distribuição por Hora do Dia</h2>
+            <p class="panel-hint">Clique em uma barra de horário para filtrar instantaneamente os alunos daquela hora</p>
+          </div>
+          <div class="chart-legend">
+            <span><i class="legend-dot wellhub"></i> Wellhub</span>
+            <span><i class="legend-dot totalpass"></i> TotalPass</span>
+          </div>
+        </div>
+        <div class="hourly-chart" id="hourlyChart" role="img" aria-label="Gráfico de check-ins por hora"></div>
+      </section>
+
+      <!-- Advanced Filters -->
+      <section class="panel filter-panel">
+        <div class="filter-presets-row">
+          <div class="preset-group">
+            <span class="preset-label">Dia:</span>
+            <button class="chip active" data-day-preset="all" type="button">Todos os dias</button>
+            <button class="chip" data-day-preset="today" type="button">Hoje</button>
+            <button class="chip" data-day-preset="yesterday" type="button">Ontem</button>
+            <button class="chip" data-day-preset="7days" type="button">Últimos 7 dias</button>
+            <button class="chip" data-day-preset="month" type="button">Este mês</button>
+          </div>
+
+          <div class="preset-group">
+            <span class="preset-label">Turno / Hora:</span>
+            <button class="chip active" data-hour-preset="all" type="button">Dia inteiro</button>
+            <button class="chip" data-hour-preset="morning" type="button">Manhã (06h–12h)</button>
+            <button class="chip" data-hour-preset="afternoon" type="button">Tarde (12h–18h)</button>
+            <button class="chip" data-hour-preset="night" type="button">Noite (18h–23h)</button>
+          </div>
+        </div>
+
+        <div class="filter-grid">
+          <div class="field field-search">
+            <label for="filterPessoa">Pessoa / Aluno ou ID</label>
+            <input type="search" id="filterPessoa" placeholder="Nome do aluno, CPF, token ou ID check-in..." />
+          </div>
+
+          <div class="field">
+            <label for="filterDataInicio">Data Inicial</label>
+            <input type="date" id="filterDataInicio" />
+          </div>
+
+          <div class="field">
+            <label for="filterDataFim">Data Final</label>
+            <input type="date" id="filterDataFim" />
+          </div>
+
+          <div class="field">
+            <label for="filterHoraInicio">Hora Inicial</label>
+            <input type="time" id="filterHoraInicio" />
+          </div>
+
+          <div class="field">
+            <label for="filterHoraFim">Hora Final</label>
+            <input type="time" id="filterHoraFim" />
+          </div>
+
+          <div class="field">
+            <label for="filterPlataforma">Plataforma</label>
+            <select id="filterPlataforma">
+              <option value="ALL">Todas</option>
+              <option value="Wellhub">Wellhub</option>
+              <option value="TotalPass">TotalPass</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filterStatus">Status</label>
+            <select id="filterStatus">
+              <option value="ALL">Todos</option>
+              <option value="VALIDADO">Validado</option>
+              <option value="ERRO">Erro</option>
+              <option value="PENDENTE">Pendente</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filterModalidade">Modalidade</label>
+            <select id="filterModalidade">
+              <option value="ALL">Todas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-footer">
+          <div class="csv-info">
+            <span>Arquivo CSV ativo:</span>
+            <code id="csvPathLabel">checkins_validados.csv</code>
+          </div>
+          <div class="filter-actions">
+            <button class="btn btn-ghost" id="btnLimparFiltros" type="button">Limpar Filtros</button>
+            <button class="btn btn-secondary" id="btnExportarFiltrado" type="button">⬇ Exportar CSV Filtrado</button>
+            <button class="btn btn-primary" id="btnAbrirCsv" type="button">📄 Abrir Planilha CSV</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Check-ins Table -->
+      <section class="panel table-panel">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Hora</th>
+                <th>Plataforma</th>
+                <th>Aluno</th>
+                <th>ID Usuário</th>
+                <th>Modalidade</th>
+                <th>ID Check-in</th>
+                <th>Status</th>
+                <th>Retorno API</th>
+              </tr>
+            </thead>
+            <tbody id="checkinTableBody"></tbody>
+          </table>
+          <div class="empty-state hidden" id="emptyState">
+            <h3>Nenhum check-in encontrado</h3>
+            <p>Ajuste os filtros acima ou clique em <strong>+ Simular Wellhub / TotalPass</strong> para testar.</p>
+          </div>
+        </div>
+      </section>
+      </section>
+    </main>
+
+  <!-- Detail Slide-Over Drawer -->
+  <aside class="drawer hidden" id="detailDrawer" aria-label="Detalhes do check-in">
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="drawer-card">
+      <div class="drawer-header">
+        <h3>Detalhes do Check-in</h3>
+        <button class="icon-close" id="btnCloseDrawer" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="drawer-body" id="drawerContent"></div>
+      <div class="drawer-footer">
+        <button class="btn btn-primary" id="btnRevalidate" type="button">↻ Revalidar na API</button>
+        <button class="btn btn-secondary" id="btnCloseDrawerBottom" type="button">Fechar</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Settings Screen -->
+  <section class="screen settings-screen hidden" id="settingsModal" data-screen-panel="settings" aria-labelledby="settingsTitle">
+    <div class="settings-card">
+      <div class="settings-header">
+        <div>
+          <p class="overview-eyebrow">Preferências</p>
+          <h2 id="settingsTitle">Configurações</h2>
+          <p class="panel-hint">APIs, servidor webhook e notificações do Telegram.</p>
+        </div>
+        <button class="icon-close" id="btnCloseSettings" type="button" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="settingsForm" class="settings-body">
+        <div class="webhook-endpoints-box">
+          <div class="endpoint-item">
+            <span>Webhook Wellhub:</span>
+            <code id="urlWebhookWellhub">http://localhost:8080/webhook/wellhub</code>
+          </div>
+          <div class="endpoint-item">
+            <span>Webhook TotalPass:</span>
+            <code id="urlWebhookTotalPass">http://localhost:8080/webhook/totalpass</code>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="cfgModoSimulacao" />
+          <span><strong>Modo Simulação</strong> (aprova localmente sem chamar as APIs externas)</span>
+        </label>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cfgPorta">Porta do Servidor Webhook</label>
+            <input type="number" id="cfgPorta" min="1024" max="65535" required />
+          </div>
+          <div class="field">
+            <label for="cfgArquivoCsv">Nome do Arquivo CSV</label>
+            <input type="text" id="cfgArquivoCsv" required />
+          </div>
+        </div>
+
+        <!-- Telegram Notification Section -->
+        <h4 class="section-divider telegram-divider">✈ Notificação no Celular — Bot do Telegram</h4>
+        <div class="telegram-box">
+          <label class="checkbox-row">
+            <input type="checkbox" id="cfgTelegramAtivo" />
+            <span><strong>Ativar notificações no Telegram</strong> sempre que um check-in for validado com sucesso</span>
+          </label>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="cfgTelegramToken">Bot Token (gerado no @BotFather)</label>
+              <input type="password" id="cfgTelegramToken" placeholder="Ex: 7123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw" />
+            </div>
+            <div class="field">
+              <label for="cfgTelegramChatId">Chat ID do Destinatário</label>
+              <input type="text" id="cfgTelegramChatId" placeholder="Ex: 123456789 (ou ID do grupo)" />
+            </div>
+          </div>
+
+          <div class="telegram-actions-row">
+            <label class="checkbox-row">
+              <input type="checkbox" id="cfgTelegramSimulacao" />
+              <span>Notificar também ao clicar em <strong>Simular Check-in</strong></span>
+            </label>
+            <button class="btn btn-telegram" id="btnTestTelegram" type="button">📨 Testar Notificação</button>
+          </div>
+
+          <p class="telegram-help">
+            <strong>Como configurar em 1 minuto:</strong> 1) No Telegram, abra <code>@BotFather</code>, envie <code>/newbot</code> e copie o Token. 2) Abra seu novo bot e clique em <strong>Começar (/start)</strong>. 3) Use o <code>@userinfobot</code> para copiar seu número de <strong>Id</strong> e cole em Chat ID acima.
+          </p>
+        </div>
+
+        <h4 class="section-divider">Credenciais Wellhub (Access Control API)</h4>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cfgWellhubToken">Bearer Token</label>
+            <input type="password" id="cfgWellhubToken" placeholder="Cole o Bearer Token do Wellhub" />
+          </div>
+          <div class="field">
+            <label for="cfgWellhubGymId">Gym ID (X-Gym-Id)</label>
+            <input type="text" id="cfgWellhubGymId" placeholder="Ex: 123456" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="cfgWellhubSecret">Webhook Secret HMAC-SHA1 (Opcional)</label>
+          <input type="password" id="cfgWellhubSecret" placeholder="Chave secreta para validar assinatura do webhook" />
+        </div>
+
+        <h4 class="section-divider">Credenciais TotalPass (API de Validação)</h4>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cfgTotalPassPartner">Partner API Key</label>
+            <input type="password" id="cfgTotalPassPartner" placeholder="partner-api-key" />
+          </div>
+          <div class="field">
+            <label for="cfgTotalPassPlace">Place API Key</label>
+            <input type="password" id="cfgTotalPassPlace" placeholder="place-api-key" />
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <button class="btn btn-secondary" id="btnCancelSettings" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Salvar Configurações</button>
+        </div>
+      </form>
+    </div>
+  </section>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module" src="./renderer.js"></script>
+</body>
+</html>
