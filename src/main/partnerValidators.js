@@ -56,13 +56,31 @@ export async function validarTotalPass(endpointUrl, cfg) {
     return { ok: false, detalhe: "Webhook da TotalPass não informou o campo 'endpoint'" };
   }
 
+  let endpoint;
+  try {
+    endpoint = new URL(endpointUrl);
+  } catch {
+    return { ok: false, detalhe: "URL de confirmação TotalPass inválida" };
+  }
+  if (
+    endpoint.protocol !== "https:" ||
+    endpoint.hostname !== "api.totalpass.com" ||
+    endpoint.username ||
+    endpoint.password ||
+    (endpoint.port && endpoint.port !== "443") ||
+    !endpoint.pathname.startsWith("/webhook_confirmations/")
+  ) {
+    return { ok: false, detalhe: "URL de confirmação TotalPass não permitida" };
+  }
+
   if (!cfg.totalpassPartnerKey || !cfg.totalpassPlaceKey) {
     return { ok: false, detalhe: "Chaves partner-api-key ou place-api-key não configuradas" };
   }
 
   try {
-    const response = await fetch(endpointUrl, {
+    const response = await fetch(endpoint, {
       method: "POST",
+      redirect: "error",
       headers: {
         "partner-api-key": cfg.totalpassPartnerKey,
         "place-api-key": cfg.totalpassPlaceKey,

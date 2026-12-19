@@ -5,10 +5,14 @@ node_modules/
 /dist/
 /release/
 /out/
+.wrangler/
 
 # Local configuration and check-in data
 /config.json
 /checkins_validados.csv
+.dev.vars
+.dev.vars.*
+tokens
 
 # Environment variables and secrets
 .env

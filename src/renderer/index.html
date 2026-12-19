@@ -8,7 +8,7 @@
   <link rel="icon" href="./lume-logo.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body data-app-mode="production">
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
@@ -16,67 +16,92 @@
         <img class="brand-logo" src="./lume-logo.svg" alt="Lume Pole &amp; Balance" />
         <div>
           <p class="brand-eyebrow">Lume Pole &amp; Balance</p>
-          <h1>Validador de Check-in</h1>
-          <p class="subtitle">Recepção editorial · Wellhub &amp; TotalPass</p>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <div class="status-pill" id="serverStatusPill">
-          <span class="dot" id="serverDot"></span>
-          <span id="serverStatusText">Iniciando servidor...</span>
+        <div class="system-status">
+          <button class="status-indicator" id="statusIndicator" type="button" aria-label="Ver status dos módulos" aria-expanded="false">
+            <span class="dot" id="workerDot"></span>
+          </button>
+          <div class="status-popover hidden" id="statusPopover" role="dialog" aria-label="Status dos módulos">
+            <div class="status-popover-header">
+              <div>
+                <p>Status da aplicação</p>
+                <h3>Módulos</h3>
+              </div>
+              <button class="status-popover-close" id="statusPopoverClose" type="button" aria-label="Fechar">×</button>
+            </div>
+            <div class="status-module-list">
+              <div class="status-module"><span>Cloudflare Worker</span><strong id="statusWorker">Verificando</strong></div>
+              <div class="status-module"><span>Wellhub API</span><strong id="statusWellhub">Não configurado</strong></div>
+              <div class="status-module"><span>TotalPass API</span><strong id="statusTotalPass">Não configurado</strong></div>
+              <div class="status-module"><span>Telegram</span><strong id="statusTelegram">Não configurado</strong></div>
+              <div class="status-module"><span>CSV local</span><strong id="statusCsv">Verificando</strong></div>
+            </div>
+          </div>
         </div>
 
-        <span class="telegram-badge off" id="telegramBadge" title="Status das notificações no celular via Telegram">✈ Telegram Off</span>
+        <div class="app-mode-switch" aria-label="Versão do aplicativo">
+          <button class="app-mode-btn active" type="button" data-app-mode="production">Produção</button>
+          <button class="app-mode-btn" type="button" data-app-mode="configuration">Configuração</button>
+        </div>
 
-        <span class="mode-badge" id="modeBadge">MODO SIMULAÇÃO</span>
-
-        <label class="switch-control" title="Ativar ou pausar confirmação automática nas APIs">
-          <input type="checkbox" id="toggleAutoValidar" checked />
-          <span class="switch-slider"></span>
-          <span class="switch-label">Auto-Validar</span>
-        </label>
-
-        <button class="btn btn-wellhub" id="btnSimWellhub" type="button">+ Simular Wellhub</button>
-        <button class="btn btn-totalpass" id="btnSimTotalPass" type="button">+ Simular TotalPass</button>
+        <div class="topbar-secondary">
+          <span class="telegram-badge off" id="telegramBadge" title="Status das notificações no celular via Telegram">Telegram Off</span>
+          <span class="mode-badge" id="modeBadge">MODO SIMULAÇÃO</span>
+          <label class="switch-control" title="Ativar ou pausar confirmação automática nas APIs">
+            <input type="checkbox" id="toggleAutoValidar" checked />
+            <span class="switch-slider"></span>
+            <span class="switch-label">Auto-validar</span>
+          </label>
+          <button class="btn btn-wellhub" id="btnSimWellhub" type="button">Simular Wellhub</button>
+          <button class="btn btn-totalpass" id="btnSimTotalPass" type="button">Simular TotalPass</button>
+        </div>
       </div>
     </header>
 
-    <nav class="app-nav" aria-label="Navegação principal">
-      <button class="nav-item active" type="button" data-screen="overview">Visão geral</button>
-      <button class="nav-item" type="button" data-screen="complete">Visão completa</button>
-      <button class="nav-item" type="button" data-screen="settings">Configurações</button>
-    </nav>
+    <aside class="app-nav" aria-label="Navegação principal">
+      <p class="sidebar-label">Navegação</p>
+      <button class="nav-item active" type="button" data-screen="overview">
+        <span class="nav-icon" aria-hidden="true">⌂</span>
+        <span>Resumo</span>
+      </button>
+      <button class="nav-item" type="button" data-screen="complete">
+        <span class="nav-icon" aria-hidden="true">▦</span>
+        <span>Visão completa</span>
+      </button>
+      <button class="nav-item nav-settings" type="button" data-screen="settings">
+        <span class="nav-icon" aria-hidden="true">⚙</span>
+        <span>Configuração</span>
+      </button>
+    </aside>
 
     <main class="main-content">
       <section class="screen overview-screen active" data-screen-panel="overview">
         <div class="overview-hero">
           <div>
-            <p class="overview-eyebrow">Resumo operacional</p>
-            <h2>Tokens processados</h2>
-            <p class="overview-copy">Visão rápida do volume único registrado no sistema.</p>
+            <p class="overview-eyebrow">Recepção</p>
+            <h2>Total de check-ins</h2>
+            <p class="overview-copy">Volume registrado no aplicativo.</p>
           </div>
           <strong class="overview-total" id="homeTokenCount">0</strong>
         </div>
 
         <div class="overview-grid">
           <article class="overview-card">
-            <span>Total de check-ins</span>
-            <strong id="homeCheckinCount">0</strong>
+            <span>Wellhub</span>
+            <strong id="homeWellhubCount">0</strong>
           </article>
           <article class="overview-card">
-            <span>Status do servidor</span>
-            <strong id="homeServerStatus">Iniciando...</strong>
-          </article>
-          <article class="overview-card">
-            <span>Modo atual</span>
-            <strong id="homeMode">Simulação</strong>
+            <span>TotalPass</span>
+            <strong id="homeTotalPassCount">0</strong>
           </article>
         </div>
 
         <div class="overview-actions">
-          <button class="btn btn-primary" type="button" data-screen-link="complete">Ver visão completa</button>
-          <button class="btn btn-secondary" type="button" data-screen-link="settings">Abrir configurações</button>
+          <button class="btn btn-primary" type="button" data-screen-link="complete">Ver check-ins</button>
+          <button class="btn btn-secondary" type="button" data-screen-link="settings">Configuração</button>
         </div>
       </section>
 
@@ -140,11 +165,11 @@
         <div class="filter-presets-row">
           <div class="preset-group">
             <span class="preset-label">Dia:</span>
-            <button class="chip active" data-day-preset="all" type="button">Todos os dias</button>
-            <button class="chip" data-day-preset="today" type="button">Hoje</button>
+            <button class="chip active" data-day-preset="today" type="button">Hoje</button>
             <button class="chip" data-day-preset="yesterday" type="button">Ontem</button>
             <button class="chip" data-day-preset="7days" type="button">Últimos 7 dias</button>
             <button class="chip" data-day-preset="month" type="button">Este mês</button>
+            <button class="chip" data-day-preset="all" type="button">Sempre</button>
           </div>
 
           <div class="preset-group">
@@ -273,7 +298,7 @@
         <div>
           <p class="overview-eyebrow">Preferências</p>
           <h2 id="settingsTitle">Configurações</h2>
-          <p class="panel-hint">APIs, servidor webhook e notificações do Telegram.</p>
+          <p class="panel-hint">Cloudflare Worker, APIs de validação e notificações do Telegram.</p>
         </div>
         <button class="icon-close" id="btnCloseSettings" type="button" aria-label="Fechar">✕</button>
       </div>
@@ -281,13 +306,33 @@
       <form id="settingsForm" class="settings-body">
         <div class="webhook-endpoints-box">
           <div class="endpoint-item">
-            <span>Webhook Wellhub:</span>
-            <code id="urlWebhookWellhub">http://localhost:8080/webhook/wellhub</code>
+            <span>Endpoint Wellhub para cadastrar no provedor:</span>
+            <code id="urlWebhookWellhub">Configure a URL do Worker abaixo</code>
           </div>
           <div class="endpoint-item">
-            <span>Webhook TotalPass:</span>
-            <code id="urlWebhookTotalPass">http://localhost:8080/webhook/totalpass</code>
+            <span>Endpoint TotalPass para cadastrar no provedor:</span>
+            <code id="urlWebhookTotalPass">Configure a URL do Worker abaixo</code>
           </div>
+        </div>
+
+        <h4 class="section-divider">Cloudflare Worker — fila de check-ins</h4>
+        <p class="panel-hint">
+          O Worker recebe os webhooks dos parceiros e os mantém em fila. O aplicativo consulta a fila automaticamente a cada 5 segundos.
+        </p>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cfgWorkerUrl">URL base do Worker</label>
+            <input type="url" id="cfgWorkerUrl" placeholder="https://seu-worker.seu-subdominio.workers.dev" autocomplete="url" />
+          </div>
+          <div class="field">
+            <label for="cfgWorkerToken">Token de acesso do aplicativo</label>
+            <input type="password" id="cfgWorkerToken" placeholder="Mesmo valor configurado como APP_API_TOKEN" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="cfgTotalPassWebhookSecret">Segredo do endpoint webhook TotalPass</label>
+          <input type="password" id="cfgTotalPassWebhookSecret" placeholder="Mesmo valor configurado como TOTALPASS_WEBHOOK_PATH_SECRET" autocomplete="off" />
+          <small>Use um segredo aleatório forte. Ele compõe o caminho privado do endpoint TotalPass exibido acima.</small>
         </div>
 
         <label class="checkbox-row">
@@ -296,10 +341,6 @@
         </label>
 
         <div class="form-grid-2">
-          <div class="field">
-            <label for="cfgPorta">Porta do Servidor Webhook</label>
-            <input type="number" id="cfgPorta" min="1024" max="65535" required />
-          </div>
           <div class="field">
             <label for="cfgArquivoCsv">Nome do Arquivo CSV</label>
             <input type="text" id="cfgArquivoCsv" required />
@@ -349,11 +390,6 @@
             <input type="text" id="cfgWellhubGymId" placeholder="Ex: 123456" />
           </div>
         </div>
-        <div class="field">
-          <label for="cfgWellhubSecret">Webhook Secret HMAC-SHA1 (Opcional)</label>
-          <input type="password" id="cfgWellhubSecret" placeholder="Chave secreta para validar assinatura do webhook" />
-        </div>
-
         <h4 class="section-divider">Credenciais TotalPass (API de Validação)</h4>
         <div class="form-grid-2">
           <div class="field">

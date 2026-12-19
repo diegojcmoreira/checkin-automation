@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import http from "node:http";
 import { validarTotalPass, validarWellhub } from "./partnerValidators.js";
 import { enviarNotificacaoCheckinTelegram } from "./telegramNotifier.js";
 
@@ -15,7 +14,7 @@ export function formatLocalDateTime(date = new Date()) {
   )}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-export class WebhookServer {
+export class CheckinProcessor {
   /**
    * @param {import("./configStore.js").ConfigStore} configStore
    * @param {import("./csvStorage.js").CsvStorage} csvStorage
@@ -25,128 +24,28 @@ export class WebhookServer {
     this.configStore = configStore;
     this.csvStorage = csvStorage;
     this.onCheckinProcessed = onCheckinProcessed;
-    /** @type {http.Server | null} */
-    this.server = null;
-    this.statusText = "Parado";
-    this.isOnline = false;
-  }
-
-  /** @returns {Promise<{ ok: boolean, message: string }>} */
-  start() {
-    const cfg = this.configStore.get();
-    return new Promise((resolve) => {
-      this.server = http.createServer((req, res) => {
-        this.#handleRequest(req, res).catch((err) => {
-          this.#sendJson(res, 500, { erro: err.message });
-        });
-      });
-
-      this.server.once("error", (err) => {
-        this.isOnline = false;
-        this.statusText = `Erro na porta ${cfg.portaServidor}: ${err.message}`;
-        resolve({ ok: false, message: this.statusText });
-      });
-
-      this.server.listen(cfg.portaServidor, "0.0.0.0", () => {
-        this.isOnline = true;
-        this.statusText = `Online na porta ${cfg.portaServidor}`;
-        resolve({ ok: true, message: this.statusText });
-      });
-    });
-  }
-
-  stop() {
-    if (this.server) {
-      this.server.close();
-      this.server = null;
-      this.isOnline = false;
-    }
   }
 
   /**
-   * @param {http.ServerResponse} res
-   * @param {number} status
-   * @param {Record<string, unknown>} payload
+   * @param {"Wellhub"|"TotalPass"} platform
+   * @param {unknown} payload
+   * @param {string} [eventId]
    */
-  #sendJson(res, status, payload) {
-    const body = JSON.stringify(payload);
-    res.writeHead(status, {
-      "Content-Type": "application/json; charset=utf-8",
-      "Content-Length": Buffer.byteLength(body),
-    });
-    res.end(body);
-  }
-
-  /**
-   * @param {http.IncomingMessage} req
-   * @returns {Promise<Buffer>}
-   */
-  #readBody(req) {
-    return new Promise((resolve, reject) => {
-      const chunks = [];
-      req.on("data", (chunk) => chunks.push(chunk));
-      req.on("end", () => resolve(Buffer.concat(chunks)));
-      req.on("error", reject);
-    });
-  }
-
-  /**
-   * @param {http.IncomingMessage} req
-   * @param {http.ServerResponse} res
-   */
-  async #handleRequest(req, res) {
-    const urlPath = (req.url || "/").split("?")[0];
-
-    if (req.method === "GET" && urlPath === "/health") {
-      return this.#sendJson(res, 200, {
-        status: "online",
-        timestamp: formatLocalDateTime(),
-      });
+  process(platform, payload, eventId = "") {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new Error("Payload de check-in inválido");
     }
-
-    if (req.method !== "POST") {
-      return this.#sendJson(res, 405, { erro: "Método não permitido" });
-    }
-
-    const rawBuffer = await this.#readBody(req);
-    let payload = {};
-    try {
-      payload = JSON.parse(rawBuffer.toString("utf-8") || "{}");
-    } catch {
-      return this.#sendJson(res, 400, { erro: "JSON inválido" });
-    }
-
-    if (urlPath === "/webhook/wellhub") {
-      const signature = String(req.headers["x-gympass-signature"] || "");
-      const result = await this.processWellhub(payload, rawBuffer, signature);
-      return this.#sendJson(res, result.status, result.body);
-    }
-
-    if (urlPath === "/webhook/totalpass") {
-      const result = await this.processTotalPass(payload);
-      return this.#sendJson(res, result.status, result.body);
-    }
-
-    return this.#sendJson(res, 404, { erro: "Endpoint de webhook não encontrado" });
+    if (platform === "Wellhub") return this.processWellhub(payload, eventId);
+    if (platform === "TotalPass") return this.processTotalPass(payload, eventId);
+    throw new Error(`Plataforma não suportada: ${platform}`);
   }
 
   /**
    * @param {any} payload
-   * @param {Buffer} rawBuffer
-   * @param {string} signatureHeader
+   * @param {string} [eventId]
    */
-  async processWellhub(payload, rawBuffer, signatureHeader) {
+  async processWellhub(payload, eventId = "") {
     const cfg = this.configStore.get();
-
-    if (cfg.wellhubWebhookSecret && !cfg.modoSimulacao) {
-      const expected = crypto
-        .createHmac("sha1", cfg.wellhubWebhookSecret)
-        .update(rawBuffer)
-        .digest("hex");
-      if (expected !== signatureHeader) {
-        return { status: 401, body: { erro: "Assinatura HMAC-SHA1 inválida" } };
-      }
-    }
 
     const data = payload.event_data || payload;
     const user = data.user || {};
@@ -155,7 +54,9 @@ export class WebhookServer {
       data.checkin_id ||
         data.unique_token ||
         data.gympass_id ||
-        `WH-${crypto.randomBytes(4).toString("hex").toUpperCase()}`
+      (eventId
+        ? `WH-${eventId}`
+        : `WH-${crypto.randomBytes(4).toString("hex").toUpperCase()}`)
     );
 
     if (this.csvStorage.hasProcessed("Wellhub", checkinId)) {
@@ -211,8 +112,9 @@ export class WebhookServer {
 
   /**
    * @param {any} payload
+   * @param {string} [eventId]
    */
-  async processTotalPass(payload) {
+  async processTotalPass(payload, eventId = "") {
     const cfg = this.configStore.get();
     const user = payload.user || {};
     const endpointConfirmacao = String(payload.endpoint || "");
@@ -225,7 +127,9 @@ export class WebhookServer {
       payload.checkin_id ||
         payload.id ||
         extractedToken ||
-        `TP-${crypto.randomBytes(4).toString("hex").toUpperCase()}`
+      (eventId
+        ? `TP-${eventId}`
+        : `TP-${crypto.randomBytes(4).toString("hex").toUpperCase()}`)
     );
 
     if (this.csvStorage.hasProcessed("TotalPass", checkinId)) {

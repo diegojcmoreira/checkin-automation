@@ -1,12 +1,16 @@
 {
   "name": "validador-checkin-desktop",
   "version": "2.1.0",
-  "description": "Aplicação Desktop moderna em Electron + Node.js para validação automática de check-ins Wellhub e TotalPass com notificações no Telegram e persistência em CSV.",
+  "description": "Aplicação Desktop Electron que consulta uma fila Cloudflare Worker para validar check-ins Wellhub e TotalPass, notificar via Telegram e persistir em CSV.",
   "main": "src/main/main.js",
   "type": "module",
   "scripts": {
     "start": "electron .",
+    "worker:dev": "wrangler dev",
+    "worker:deploy": "wrangler deploy",
+    "worker:tail": "wrangler tail",
     "typecheck": "tsc --noEmit",
+    "test": "node --test",
     "build:win": "electron-builder --win portable",
     "build:linux": "electron-builder --linux AppImage",
     "build:mac": "electron-builder --mac dmg"
@@ -24,11 +28,11 @@
   ],
   "author": "Academia Tech",
   "license": "MIT",
-  "dependencies": {},
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "wrangler": "^4.173.1"
   },
   "build": {
     "appId": "com.academia.validadorcheckin",

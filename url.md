@@ -1,0 +1,1 @@
+cloud flare: https://checkin-automation-worker.lume-pole-balance.workers.dev

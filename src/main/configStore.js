@@ -3,14 +3,15 @@ import path from "node:path";
 
 /**
  * @typedef {Object} AppConfig
- * @property {number} portaServidor
+ * @property {string} cloudflareWorkerUrl
+ * @property {string} cloudflareWorkerToken
+ * @property {string} totalpassWebhookPathSecret
  * @property {boolean} autoValidar
  * @property {boolean} modoSimulacao
  * @property {string} arquivoCsv
  * @property {string} wellhubUrlValidacao
  * @property {string} wellhubToken
  * @property {string} wellhubGymId
- * @property {string} wellhubWebhookSecret
  * @property {string} totalpassPartnerKey
  * @property {string} totalpassPlaceKey
  * @property {boolean} telegramAtivo
@@ -21,14 +22,15 @@ import path from "node:path";
 
 /** @type {AppConfig} */
 export const DEFAULT_CONFIG = {
-  portaServidor: 8080,
+  cloudflareWorkerUrl: "",
+  cloudflareWorkerToken: "",
+  totalpassWebhookPathSecret: "",
   autoValidar: true,
   modoSimulacao: true,
   arquivoCsv: "checkins_validados.csv",
   wellhubUrlValidacao: "https://api.partners.gympass.com/access/v1/validate",
   wellhubToken: "",
   wellhubGymId: "",
-  wellhubWebhookSecret: "",
   totalpassPartnerKey: "",
   totalpassPlaceKey: "",
   telegramAtivo: false,
@@ -58,7 +60,10 @@ export class ConfigStore {
     try {
       const raw = fs.readFileSync(this.configPath, "utf-8");
       const parsed = JSON.parse(raw);
-      return { ...DEFAULT_CONFIG, ...parsed };
+      const config = { ...DEFAULT_CONFIG, ...parsed };
+      delete config.portaServidor;
+      delete config.wellhubWebhookSecret;
+      return config;
     } catch {
       this.#write(DEFAULT_CONFIG);
       return { ...DEFAULT_CONFIG };

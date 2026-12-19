@@ -11,19 +11,63 @@ const state = {
   activeHourFilter: null,
 };
 
+function getInputElement(id) {
+  const element = document.getElementById(id);
+  if (!(element instanceof HTMLInputElement)) {
+    throw new Error(`Elemento de entrada não encontrado: ${id}`);
+  }
+  return element;
+}
+
+function getSelectElement(id) {
+  const element = document.getElementById(id);
+  if (!(element instanceof HTMLSelectElement)) {
+    throw new Error(`Lista de seleção não encontrada: ${id}`);
+  }
+  return element;
+}
+
+function getButtonElement(id) {
+  const element = document.getElementById(id);
+  if (!(element instanceof HTMLButtonElement)) {
+    throw new Error(`Botão não encontrado: ${id}`);
+  }
+  return element;
+}
+
+function getElements(selector) {
+  return /** @type {NodeListOf<HTMLElement>} */ (
+    document.querySelectorAll(selector)
+  );
+}
+
+function getHTMLElement(selector) {
+  const element = document.querySelector(selector);
+  if (!(element instanceof HTMLElement)) {
+    throw new Error(`Elemento não encontrado: ${selector}`);
+  }
+  return element;
+}
+
 const el = {
-  serverDot: document.getElementById("serverDot"),
-  serverStatusText: document.getElementById("serverStatusText"),
+  workerDot: document.getElementById("workerDot"),
+  statusIndicator: getHTMLElement("#statusIndicator"),
+  statusPopover: getHTMLElement("#statusPopover"),
+  statusPopoverClose: getHTMLElement("#statusPopoverClose"),
+  statusWorker: document.getElementById("statusWorker"),
+  statusWellhub: document.getElementById("statusWellhub"),
+  statusTotalPass: document.getElementById("statusTotalPass"),
+  statusTelegram: document.getElementById("statusTelegram"),
+  statusCsv: document.getElementById("statusCsv"),
   telegramBadge: document.getElementById("telegramBadge"),
   modeBadge: document.getElementById("modeBadge"),
-  toggleAutoValidar: document.getElementById("toggleAutoValidar"),
-  btnSimWellhub: document.getElementById("btnSimWellhub"),
-  btnSimTotalPass: document.getElementById("btnSimTotalPass"),
+  toggleAutoValidar: getInputElement("toggleAutoValidar"),
+  btnSimWellhub: getButtonElement("btnSimWellhub"),
+  btnSimTotalPass: getButtonElement("btnSimTotalPass"),
 
   homeTokenCount: document.getElementById("homeTokenCount"),
-  homeCheckinCount: document.getElementById("homeCheckinCount"),
-  homeServerStatus: document.getElementById("homeServerStatus"),
-  homeMode: document.getElementById("homeMode"),
+  homeWellhubCount: document.getElementById("homeWellhubCount"),
+  homeTotalPassCount: document.getElementById("homeTotalPassCount"),
 
   kpiFiltrado: document.getElementById("kpiFiltrado"),
   kpiTotalAcumulado: document.getElementById("kpiTotalAcumulado"),
@@ -40,14 +84,14 @@ const el = {
 
   hourlyChart: document.getElementById("hourlyChart"),
 
-  filterPessoa: document.getElementById("filterPessoa"),
-  filterDataInicio: document.getElementById("filterDataInicio"),
-  filterDataFim: document.getElementById("filterDataFim"),
-  filterHoraInicio: document.getElementById("filterHoraInicio"),
-  filterHoraFim: document.getElementById("filterHoraFim"),
-  filterPlataforma: document.getElementById("filterPlataforma"),
-  filterStatus: document.getElementById("filterStatus"),
-  filterModalidade: document.getElementById("filterModalidade"),
+  filterPessoa: getInputElement("filterPessoa"),
+  filterDataInicio: getInputElement("filterDataInicio"),
+  filterDataFim: getInputElement("filterDataFim"),
+  filterHoraInicio: getInputElement("filterHoraInicio"),
+  filterHoraFim: getInputElement("filterHoraFim"),
+  filterPlataforma: getSelectElement("filterPlataforma"),
+  filterStatus: getSelectElement("filterStatus"),
+  filterModalidade: getSelectElement("filterModalidade"),
   btnLimparFiltros: document.getElementById("btnLimparFiltros"),
   btnExportarFiltrado: document.getElementById("btnExportarFiltrado"),
   btnAbrirCsv: document.getElementById("btnAbrirCsv"),
@@ -69,19 +113,20 @@ const el = {
   btnCancelSettings: document.getElementById("btnCancelSettings"),
   urlWebhookWellhub: document.getElementById("urlWebhookWellhub"),
   urlWebhookTotalPass: document.getElementById("urlWebhookTotalPass"),
-  cfgModoSimulacao: document.getElementById("cfgModoSimulacao"),
-  cfgPorta: document.getElementById("cfgPorta"),
-  cfgArquivoCsv: document.getElementById("cfgArquivoCsv"),
-  cfgTelegramAtivo: document.getElementById("cfgTelegramAtivo"),
-  cfgTelegramToken: document.getElementById("cfgTelegramToken"),
-  cfgTelegramChatId: document.getElementById("cfgTelegramChatId"),
-  cfgTelegramSimulacao: document.getElementById("cfgTelegramSimulacao"),
-  btnTestTelegram: document.getElementById("btnTestTelegram"),
-  cfgWellhubToken: document.getElementById("cfgWellhubToken"),
-  cfgWellhubGymId: document.getElementById("cfgWellhubGymId"),
-  cfgWellhubSecret: document.getElementById("cfgWellhubSecret"),
-  cfgTotalPassPartner: document.getElementById("cfgTotalPassPartner"),
-  cfgTotalPassPlace: document.getElementById("cfgTotalPassPlace"),
+  cfgModoSimulacao: getInputElement("cfgModoSimulacao"),
+  cfgWorkerUrl: getInputElement("cfgWorkerUrl"),
+  cfgWorkerToken: getInputElement("cfgWorkerToken"),
+  cfgTotalPassWebhookSecret: getInputElement("cfgTotalPassWebhookSecret"),
+  cfgArquivoCsv: getInputElement("cfgArquivoCsv"),
+  cfgTelegramAtivo: getInputElement("cfgTelegramAtivo"),
+  cfgTelegramToken: getInputElement("cfgTelegramToken"),
+  cfgTelegramChatId: getInputElement("cfgTelegramChatId"),
+  cfgTelegramSimulacao: getInputElement("cfgTelegramSimulacao"),
+  btnTestTelegram: getButtonElement("btnTestTelegram"),
+  cfgWellhubToken: getInputElement("cfgWellhubToken"),
+  cfgWellhubGymId: getInputElement("cfgWellhubGymId"),
+  cfgTotalPassPartner: getInputElement("cfgTotalPassPartner"),
+  cfgTotalPassPlace: getInputElement("cfgTotalPassPlace"),
 
   toastContainer: document.getElementById("toastContainer"),
 };
@@ -123,9 +168,30 @@ function syncHeaderConfig() {
   el.telegramBadge.classList.toggle("on", telegramOk);
 
   el.csvPathLabel.textContent = state.csvPath;
-  el.homeMode.textContent = cfg.modoSimulacao ? "Simulação" : "Produção";
-  el.urlWebhookWellhub.textContent = `http://localhost:${cfg.portaServidor}/webhook/wellhub`;
-  el.urlWebhookTotalPass.textContent = `http://localhost:${cfg.portaServidor}/webhook/totalpass`;
+  const workerUrl = String(cfg.cloudflareWorkerUrl || "").trim().replace(/\/+$/, "");
+  const totalPassSecret = String(cfg.totalpassWebhookPathSecret || "").trim();
+  el.urlWebhookWellhub.textContent = workerUrl
+    ? `${workerUrl}/webhook/wellhub`
+    : "Configure a URL do Worker abaixo";
+  el.urlWebhookTotalPass.textContent = workerUrl
+    ? totalPassSecret
+      ? `${workerUrl}/webhook/totalpass/${totalPassSecret}`
+      : "Configure o segredo do endpoint TotalPass abaixo"
+    : "Configure a URL do Worker abaixo";
+
+  el.statusWellhub.textContent =
+    cfg.wellhubToken && cfg.wellhubGymId ? "Configurado" : "Não configurado";
+  el.statusWellhub.classList.toggle("online", Boolean(cfg.wellhubToken && cfg.wellhubGymId));
+  el.statusTotalPass.textContent =
+    cfg.totalpassPartnerKey && cfg.totalpassPlaceKey ? "Configurado" : "Não configurado";
+  el.statusTotalPass.classList.toggle(
+    "online",
+    Boolean(cfg.totalpassPartnerKey && cfg.totalpassPlaceKey)
+  );
+  el.statusTelegram.textContent = telegramOk ? "Configurado" : "Não configurado";
+  el.statusTelegram.classList.toggle("online", telegramOk);
+  el.statusCsv.textContent = state.csvPath ? "Disponível" : "Não disponível";
+  el.statusCsv.classList.toggle("online", Boolean(state.csvPath));
 }
 
 function refreshModalidadesOptions() {
@@ -209,9 +275,16 @@ function renderKpis() {
   const sucessoPct = total > 0 ? Math.round((validadosCount / total) * 100) : 100;
 
   el.kpiFiltrado.textContent = String(total);
-  el.homeCheckinCount.textContent = String(totalGeral);
-  el.homeTokenCount.textContent = String(
-    new Set(state.records.map((record) => record.usuario_id).filter(Boolean)).size
+  const today = todayIsoDate();
+  const todayRecords = state.records.filter(
+    (record) => parseRecordDateTime(record).date === today
+  );
+  el.homeTokenCount.textContent = String(todayRecords.length);
+  el.homeWellhubCount.textContent = String(
+    todayRecords.filter((record) => record.plataforma === "Wellhub").length
+  );
+  el.homeTotalPassCount.textContent = String(
+    todayRecords.filter((record) => record.plataforma === "TotalPass").length
   );
   el.kpiTotalAcumulado.textContent = `Total geral: ${totalGeral}`;
   el.kpiResumoTexto.textContent =
@@ -368,27 +441,84 @@ function closeDrawer() {
 }
 
 function clearActiveChips(selector) {
-  document.querySelectorAll(selector).forEach((btn) => btn.classList.remove("active"));
+  getElements(selector).forEach((btn) => btn.classList.remove("active"));
+}
+
+function showScreen(screenName) {
+  const panels = document.querySelectorAll("[data-screen-panel]");
+  panels.forEach((panel) => {
+    if (!(panel instanceof HTMLElement)) return;
+    const isActive = panel.dataset.screenPanel === screenName;
+    panel.classList.toggle("hidden", !isActive);
+    panel.classList.toggle("active", isActive);
+    if (isActive) {
+      panel.style.setProperty(
+        "display",
+        panel.dataset.screenPanel === "complete" ? "flex" : "block",
+        "important"
+      );
+    } else {
+      panel.style.setProperty("display", "none", "important");
+    }
+  });
+  getElements("[data-screen]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.screen === screenName);
+  });
+  document.body.dataset.activeScreen = screenName;
+  requestAnimationFrame(() => {
+    const activePanel = document.querySelector(
+      `[data-screen-panel="${screenName}"]`
+    );
+    if (activePanel instanceof HTMLElement) {
+      activePanel.scrollIntoView({ block: "start" });
+    }
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function setupEventListeners() {
-  const showScreen = (screenName) => {
-    document.querySelectorAll("[data-screen-panel]").forEach((panel) => {
-      panel.classList.toggle("hidden", panel.dataset.screenPanel !== screenName);
-      panel.classList.toggle("active", panel.dataset.screenPanel === screenName);
-    });
-    document.querySelectorAll("[data-screen]").forEach((button) => {
-      button.classList.toggle("active", button.dataset.screen === screenName);
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const setStatusPopover = (open) => {
+    el.statusPopover.classList.toggle("hidden", !open);
+    el.statusIndicator.setAttribute("aria-expanded", open ? "true" : "false");
   };
-
-  document.querySelectorAll("[data-screen]").forEach((button) => {
-    button.addEventListener("click", () => showScreen(button.dataset.screen));
+  el.statusIndicator.addEventListener("click", () => {
+    setStatusPopover(el.statusPopover.classList.contains("hidden"));
+  });
+  el.statusPopoverClose.addEventListener("click", () => setStatusPopover(false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setStatusPopover(false);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    const target = event.target instanceof Node ? event.target : null;
+    if (
+      !el.statusPopover.classList.contains("hidden") &&
+      (!target ||
+        (!el.statusPopover.contains(target) &&
+          !el.statusIndicator.contains(target)))
+    ) {
+      setStatusPopover(false);
+    }
   });
 
-  document.querySelectorAll("[data-screen-link]").forEach((button) => {
-    button.addEventListener("click", () => showScreen(button.dataset.screenLink));
+  const setAppMode = (mode) => {
+    document.body.dataset.appMode = mode;
+    getElements("[data-app-mode].app-mode-btn").forEach((button) => {
+      button.classList.toggle("active", button.dataset.appMode === mode);
+    });
+    showScreen("overview");
+  };
+
+  getElements("[data-app-mode].app-mode-btn").forEach((button) => {
+    button.addEventListener("click", () => setAppMode(button.dataset.appMode));
+  });
+
+  getElements("[data-screen-link]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (document.body.dataset.appMode === "production") {
+        setAppMode("configuration");
+      }
+      showScreen(button.dataset.screenLink);
+    });
   });
 
   el.toggleAutoValidar.addEventListener("change", async () => {
@@ -435,7 +565,7 @@ function setupEventListeners() {
   });
 
   // Presets de Dia
-  document.querySelectorAll("[data-day-preset]").forEach((btn) => {
+  getElements("[data-day-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       clearActiveChips("[data-day-preset]");
       btn.classList.add("active");
@@ -465,7 +595,7 @@ function setupEventListeners() {
   });
 
   // Presets de Turno / Hora
-  document.querySelectorAll("[data-hour-preset]").forEach((btn) => {
+  getElements("[data-hour-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       clearActiveChips("[data-hour-preset]");
       btn.classList.add("active");
@@ -501,7 +631,9 @@ function setupEventListeners() {
     state.activeHourFilter = null;
 
     clearActiveChips("[data-day-preset]");
-    document.querySelector('[data-day-preset="all"]')?.classList.add("active");
+    document.querySelector('[data-day-preset="today"]')?.classList.add("active");
+    el.filterDataInicio.value = todayIsoDate();
+    el.filterDataFim.value = todayIsoDate();
     clearActiveChips("[data-hour-preset]");
     document.querySelector('[data-hour-preset="all"]')?.classList.add("active");
 
@@ -545,7 +677,9 @@ function setupEventListeners() {
   const populateSettings = () => {
     const cfg = state.config;
     el.cfgModoSimulacao.checked = Boolean(cfg.modoSimulacao);
-    el.cfgPorta.value = String(cfg.portaServidor || 8080);
+    el.cfgWorkerUrl.value = cfg.cloudflareWorkerUrl || "";
+    el.cfgWorkerToken.value = cfg.cloudflareWorkerToken || "";
+    el.cfgTotalPassWebhookSecret.value = cfg.totalpassWebhookPathSecret || "";
     el.cfgArquivoCsv.value = cfg.arquivoCsv || "checkins_validados.csv";
 
     el.cfgTelegramAtivo.checked = Boolean(cfg.telegramAtivo);
@@ -555,12 +689,11 @@ function setupEventListeners() {
 
     el.cfgWellhubToken.value = cfg.wellhubToken || "";
     el.cfgWellhubGymId.value = cfg.wellhubGymId || "";
-    el.cfgWellhubSecret.value = cfg.wellhubWebhookSecret || "";
     el.cfgTotalPassPartner.value = cfg.totalpassPartnerKey || "";
     el.cfgTotalPassPlace.value = cfg.totalpassPlaceKey || "";
   };
 
-  document.querySelector('[data-screen="settings"]').addEventListener("click", populateSettings);
+  getHTMLElement('[data-screen="settings"]').addEventListener("click", populateSettings);
 
   el.btnTestTelegram.addEventListener("click", async () => {
     const botToken = el.cfgTelegramToken.value.trim();
@@ -587,7 +720,7 @@ function setupEventListeners() {
   });
 
   const closeSettings = () => {
-    document.querySelector('[data-screen="overview"]').click();
+    getHTMLElement('[data-screen="overview"]').click();
   };
   el.btnCloseSettings.addEventListener("click", closeSettings);
   el.btnCancelSettings.addEventListener("click", closeSettings);
@@ -596,7 +729,9 @@ function setupEventListeners() {
     e.preventDefault();
     const res = await window.checkinAPI.updateConfig({
       modoSimulacao: el.cfgModoSimulacao.checked,
-      portaServidor: Number.parseInt(el.cfgPorta.value, 10) || 8080,
+      cloudflareWorkerUrl: el.cfgWorkerUrl.value.trim().replace(/\/+$/, ""),
+      cloudflareWorkerToken: el.cfgWorkerToken.value.trim(),
+      totalpassWebhookPathSecret: el.cfgTotalPassWebhookSecret.value.trim(),
       arquivoCsv: el.cfgArquivoCsv.value.trim() || "checkins_validados.csv",
       telegramAtivo: el.cfgTelegramAtivo.checked,
       telegramBotToken: el.cfgTelegramToken.value.trim(),
@@ -604,7 +739,6 @@ function setupEventListeners() {
       telegramNotificarSimulacao: el.cfgTelegramSimulacao.checked,
       wellhubToken: el.cfgWellhubToken.value.trim(),
       wellhubGymId: el.cfgWellhubGymId.value.trim(),
-      wellhubWebhookSecret: el.cfgWellhubSecret.value.trim(),
       totalpassPartnerKey: el.cfgTotalPassPartner.value.trim(),
       totalpassPlaceKey: el.cfgTotalPassPlace.value.trim(),
     });
@@ -617,18 +751,55 @@ function setupEventListeners() {
 }
 
 async function init() {
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const sidebar = target?.closest(".app-nav");
+    const requestedButton = target?.closest("[data-screen]");
+    if (
+      !(requestedButton instanceof HTMLElement) ||
+      !sidebar ||
+      requestedButton.closest(".app-nav") !== sidebar
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const screenName = requestedButton.dataset.screen;
+    document.querySelectorAll("[data-screen-panel]").forEach((panel) => {
+      if (!(panel instanceof HTMLElement)) return;
+      const isActive = panel.dataset.screenPanel === screenName;
+      panel.classList.toggle("hidden", !isActive);
+      panel.classList.toggle("active", isActive);
+      panel.style.setProperty(
+        "display",
+        isActive
+          ? panel.dataset.screenPanel === "complete"
+            ? "flex"
+            : "block"
+          : "none",
+        "important"
+      );
+    });
+    getElements("[data-screen]").forEach((navButton) => {
+      navButton.classList.toggle("active", navButton === requestedButton);
+    });
+    document.body.dataset.activeScreen = screenName;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   const initial = await window.checkinAPI.getInitialState();
   state.config = initial.config;
   state.csvPath = initial.csvPath;
   state.records = initial.records || [];
 
-  el.serverDot.classList.add(initial.serverStatus.online ? "online" : "offline");
-  el.serverStatusText.textContent = initial.serverStatus.text;
-  el.homeServerStatus.textContent = initial.serverStatus.online ? "Online" : "Offline";
+  updateWorkerStatus(initial.workerStatus);
 
   syncHeaderConfig();
   refreshModalidadesOptions();
   setupEventListeners();
+  el.filterDataInicio.value = todayIsoDate();
+  el.filterDataFim.value = todayIsoDate();
+  clearActiveChips("[data-day-preset]");
+  document.querySelector('[data-day-preset="today"]')?.classList.add("active");
   applyFilters();
 
   window.checkinAPI.onNewCheckin((record) => {
@@ -640,6 +811,21 @@ async function init() {
       record.plataforma.toLowerCase()
     );
   });
+
+  window.checkinAPI.onWorkerStatus(updateWorkerStatus);
+}
+
+function updateWorkerStatus(status) {
+  el.workerDot.classList.toggle("online", status.online);
+  el.workerDot.classList.toggle("offline", !status.online);
+  el.statusIndicator.classList.toggle("online", status.online);
+  el.statusIndicator.classList.toggle("offline", !status.online);
+  el.statusIndicator.setAttribute(
+    "aria-label",
+    status.online ? "Módulos online" : "Módulos offline"
+  );
+  el.statusWorker.textContent = status.online ? "Online" : "Offline";
+  el.statusWorker.classList.toggle("online", status.online);
 }
 
 init();

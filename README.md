@@ -1,25 +1,51 @@
-# Validador Automático de Check-in — Electron + Node.js (com Bot do Telegram)
+# Validador Automático de Check-in
 
-Aplicação desktop moderna desenvolvida com **Electron** e **Node.js (ES2024+ ESM)** para receber webhooks em tempo real do **Wellhub** e da **TotalPass**, confirmar os check-ins automaticamente via API oficial, armazenar todo o histórico em CSV (`checkins_validados.csv`) e enviar **notificações instantâneas no celular via Bot do Telegram** sempre que um check-in for validado com sucesso.
+Aplicação desktop em Electron e Node.js para processar check-ins Wellhub e TotalPass, validar eventos nas APIs dos parceiros, registrar o histórico em CSV e enviar notificações pelo Telegram.
 
-## Novidades desta Versão
-- **Notificações no Celular (Bot do Telegram):** Sempre que um check-in for concluído com sucesso (`VALIDADO`), o aplicativo dispara automaticamente uma mensagem formatada para o Telegram da dona da academia (ou grupo da recepção) com nome do aluno, plataforma, modalidade, horário e ID do check-in.
-- **Configuração Visual + Botão de Teste:** Ative/desative o bot, informe o `Bot Token` e o `Chat ID` e clique em **Testar Notificação** diretamente na tela de configurações.
+## Arquitetura
 
-## Como Configurar o Bot do Telegram (Passo a Passo)
-1. Abra o Telegram no celular ou computador e procure por **`@BotFather`**.
-2. Envie o comando `/newbot`, escolha um nome (ex.: `Check-in Academia`) e um usuário terminado em `bot` (ex.: `checkin_academia_bot`).
-3. Copie o **Token** gerado (ex.: `7123456789:AAH...`).
-4. Abra uma conversa com o bot que você acabou de criar e clique em **Começar** (`/start`).
-5. Procure por **`@userinfobot`** no Telegram, envie `/start` e copie o número exibido em **`Id`**.
-6. No aplicativo **Validador Automático de Check-in**, clique em **⚙ Configurar APIs & Bot**, marque **Ativar notificações no Telegram**, cole o **Token** e o **Chat ID**, clique em **📨 Testar Notificação** e depois em **Salvar Configurações**.
+1. Wellhub e TotalPass enviam seus webhooks para o Cloudflare Worker.
+2. O Worker autentica os eventos e os guarda em uma fila persistente usando Durable Objects.
+3. O aplicativo consulta a fila a cada 5 segundos, processa os eventos e confirma cada um depois de gravá-lo localmente.
+4. Se o aplicativo estiver fechado ou perder conexão, os eventos não confirmados permanecem na fila para nova entrega.
 
-## Como Executar em Desenvolvimento
-```bash
-npm install
+O aplicativo não precisa receber conexões externas nem abrir uma porta no computador. Ele precisa apenas de acesso HTTPS de saída ao Worker e às APIs configuradas.
+
+## Versões da interface
+
+O aplicativo possui duas versões dentro da mesma execução e do mesmo código:
+
+- **Produção:** interface compacta para o uso diário na recepção.
+- **Configuração:** inclui o resumo e a visão completa de check-ins, além de todos os controles de tokens, APIs, Worker, simulação e Telegram.
+
+A troca ocorre pelo seletor **Produção / Configuração** no topo da janela. Em ambas as versões, a navegação principal fica na lateral esquerda. Na Produção aparecem Resumo e Visão completa; na Configuração aparece também Configuração.
+
+## Executar o aplicativo
+
+Requer Node.js 20 ou superior.
+
+```powershell
+npm ci
 npm start
 ```
 
-## Como Gerar o Executável Autocontido (`.exe` / `.AppImage` / `.dmg`)
-- **Windows (`.exe` portátil autocontido):** Dê duplo clique em `build-windows-exe.bat` ou rode `npm run build:win`. O executável será criado em `dist/Validador Check-in Wellhub e TotalPass.exe`.
-- **Linux / macOS:** Execute `./build-linux-mac.sh` ou `npm run build:linux` / `npm run build:mac`.
+Configure a URL base e o token do Worker em **Configurações**. Configure também as credenciais Wellhub/TotalPass e, opcionalmente, o Telegram. Consulte o guia completo de publicação e configuração em [docs/cloudflare-worker.md](./docs/cloudflare-worker.md).
+
+Para o procedimento completo de instalação, geração de tokens, cadastro no Cloudflare e configuração nos portais dos parceiros, consulte [docs/configuracao-completa.md](./docs/configuracao-completa.md).
+
+## Desenvolver e publicar o Worker
+
+```powershell
+npm run worker:dev
+npm run worker:deploy
+```
+
+O Worker está em `worker/index.js` e sua configuração, incluindo o Durable Object, está em `wrangler.toml`. Os segredos da implantação devem ser cadastrados com `npx wrangler secret put`; nunca os versione.
+
+## Gerar os aplicativos
+
+- Windows: `npm run build:win` ou `build-windows-exe.bat`
+- Linux: `npm run build:linux` ou `build-linux-mac.sh`
+- macOS: `npm run build:mac` ou `build-linux-mac.sh`
+
+Os artefatos são gerados em `dist/`.

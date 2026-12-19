@@ -127,6 +127,15 @@ export class CsvStorage {
     return this.processedKeys.has(`${plataforma}:${checkinId}`);
   }
 
+  #queueWrite(operation) {
+    const queuedOperation = this.writeQueue.then(operation);
+    this.writeQueue = queuedOperation.then(
+      () => undefined,
+      () => undefined
+    );
+    return queuedOperation;
+  }
+
   /**
    * Grava um novo check-in de forma atômica em fila para evitar colisão entre webhooks simultâneos.
    * @param {CheckinRecord} record
@@ -142,12 +151,17 @@ export class CsvStorage {
     this.records.unshift(record);
 
     const row = `${CSV_HEADERS.map((h) => escapeCsvField(record[h])).join(";")}\n`;
-    this.writeQueue = this.writeQueue.then(async () => {
-      this.#ensureFileSync();
-      await fsp.appendFile(this.csvPath, row, "utf-8");
-    });
-
-    await this.writeQueue;
+    try {
+      await this.#queueWrite(async () => {
+        this.#ensureFileSync();
+        await fsp.appendFile(this.csvPath, row, "utf-8");
+      });
+    } catch (error) {
+      this.processedKeys.delete(key);
+      const recordIndex = this.records.indexOf(record);
+      if (recordIndex >= 0) this.records.splice(recordIndex, 1);
+      throw error;
+    }
     return true;
   }
 
@@ -175,7 +189,7 @@ export class CsvStorage {
   }
 
   async rewriteAll() {
-    this.writeQueue = this.writeQueue.then(async () => {
+    await this.#queueWrite(async () => {
       const ordered = [...this.records].reverse();
       const lines = [
         `\uFEFF${CSV_HEADERS.join(";")}`,
@@ -183,7 +197,6 @@ export class CsvStorage {
       ];
       await fsp.writeFile(this.csvPath, `${lines.join("\n")}\n`, "utf-8");
     });
-    await this.writeQueue;
   }
 
   /**

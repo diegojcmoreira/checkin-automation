@@ -6,7 +6,8 @@ import { ConfigStore } from "./configStore.js";
 import { CsvStorage } from "./csvStorage.js";
 import { validarTotalPass, validarWellhub } from "./partnerValidators.js";
 import { enviarNotificacaoCheckinTelegram, enviarTesteTelegram } from "./telegramNotifier.js";
-import { formatLocalDateTime, WebhookServer } from "./webhookServer.js";
+import { CloudflarePoller } from "./cloudflarePoller.js";
+import { CheckinProcessor, formatLocalDateTime } from "./checkinProcessor.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,22 +56,23 @@ async function bootstrap() {
   const configStore = new ConfigStore(dataDir);
   const csvStorage = new CsvStorage(configStore.getCsvPath());
 
-  const webhookServer = new WebhookServer(configStore, csvStorage, (record) => {
+  const processor = new CheckinProcessor(configStore, csvStorage, (record) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("checkin:new", record);
     }
   });
-
-  await webhookServer.start();
+  const cloudflarePoller = new CloudflarePoller(configStore, processor, (status) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("worker:status", status);
+    }
+  });
+  cloudflarePoller.start();
 
   // IPC Handlers
   ipcMain.handle("app:get-initial-state", () => ({
     config: configStore.get(),
     csvPath: configStore.getCsvPath(),
-    serverStatus: {
-      online: webhookServer.isOnline,
-      text: webhookServer.statusText,
-    },
+    workerStatus: cloudflarePoller.getStatus(),
     records: csvStorage.getAll(),
   }));
 
@@ -86,29 +88,25 @@ async function bootstrap() {
     return enviarTesteTelegram(botToken, chatId);
   });
 
-  ipcMain.handle("webhook:simulate", async (_event, plataforma) => {
+  ipcMain.handle("checkin:simulate", async (_event, plataforma) => {
     const nome = NOMES_EXEMPLO[Math.floor(Math.random() * NOMES_EXEMPLO.length)];
     const modalidade =
       MODALIDADES_EXEMPLO[Math.floor(Math.random() * MODALIDADES_EXEMPLO.length)];
     const code = crypto.randomBytes(4).toString("hex").toUpperCase();
 
     if (plataforma === "Wellhub") {
-      return webhookServer.processWellhub(
-        {
-          event_type: "checkin",
-          event_data: {
-            checkin_id: `WH-${code}`,
-            user: { name: nome, unique_token: `USR-${code}` },
-            product_name: modalidade,
-            timestamp: formatLocalDateTime(),
-          },
+      return processor.processWellhub({
+        event_type: "checkin",
+        event_data: {
+          checkin_id: `WH-${code}`,
+          user: { name: nome, unique_token: `USR-${code}` },
+          product_name: modalidade,
+          timestamp: formatLocalDateTime(),
         },
-        Buffer.from("{}"),
-        ""
-      );
+      });
     }
 
-    return webhookServer.processTotalPass({
+    return processor.processTotalPass({
       checkin_id: `TP-${code}`,
       endpoint: `https://api.totalpass.com/webhook_confirmations/TP-${code}`,
       user: { name: nome, cpf: `***.${Math.floor(100 + Math.random() * 899)}.***-**` },
@@ -171,26 +169,39 @@ async function bootstrap() {
     return { canceled: false, filePath };
   });
 
-  mainWindow = new BrowserWindow({
+  /** @type {import("electron").BrowserWindowConstructorOptions} */
+  const windowOptions = {
     width: 1280,
     height: 820,
     minWidth: 1024,
-    minHeight: 680,
+    minHeight: 720,
     title: "Validador Automático de Check-in — Wellhub & TotalPass",
     backgroundColor: "#0b1120",
+    titleBarStyle: "hidden",
+    ...(process.platform === "win32"
+      ? {
+          titleBarOverlay: {
+            color: "#f4f1ed",
+            symbolColor: "#2a2623",
+            height: 72,
+          },
+        }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
     },
-  });
+  };
+
+  mainWindow = new BrowserWindow(windowOptions);
 
   mainWindow.setMenuBarVisibility(false);
   await mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
 
   app.on("before-quit", () => {
-    webhookServer.stop();
+    cloudflarePoller.stop();
   });
 }
 
